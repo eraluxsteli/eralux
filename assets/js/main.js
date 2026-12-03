@@ -105,19 +105,13 @@
     if (img && typeof d.photo_alt === 'string' && d.photo_alt.trim()) img.alt = d.photo_alt.trim();
     // відео з цеху замість фото: без звуку по колу, клік – на весь екран зі звуком
     if (img && RE_VID.test(d.video || '')) {
-      var li = img.closest('.fact--photo'), btn = document.createElement('button'), v = document.createElement('video');
-      btn.type = 'button'; btn.className = 'fact__vid';
-      btn.setAttribute('aria-label', 'Дивитися відео: ' + (d.video_title || d.photo_tag || 'наш цех'));
+      var btn = document.createElement('div'), v = document.createElement('video');
+      btn.className = 'fact__vid';
       v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none'; v.setAttribute('aria-hidden', 'true');
-      v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.disablePictureInPicture = true;
       if (RE_IMG.test(d.video_poster || '')) v.poster = d.video_poster;
-      var play = document.createElement('span'); play.className = 'fact__play'; play.setAttribute('aria-hidden', 'true');
-      play.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>';
-      btn.appendChild(v); btn.appendChild(play);
+      btn.appendChild(v);
       img.replaceWith(btn);
-      var full = RE_VID.test(d.video_full || '') ? d.video_full : d.video;
-      btn.addEventListener('click', function () { v.pause(); openVbox(full, d.video_title || '', '', btn); });
-      $('vbox') && $('vbox').addEventListener('close', function () { if (vis) { var pl = v.play(); if (pl && pl.catch) pl.catch(function () {}); } });
       var saveData = navigator.connection && navigator.connection.saveData, vis = false;
       if (!reduce && !saveData && 'IntersectionObserver' in window) {
         new IntersectionObserver(function (es) {
@@ -382,9 +376,18 @@
     }
 
     // кілька пар з адмінки
-    var info = document.querySelector('.ba__info');
+    var info = document.querySelector('.ba__info'), cache = {}, token = 0;
+    // фото пар підвантажуємо заздалегідь, щоб перемикання було миттєвим
+    function preload(src) {
+      if (!cache[src]) {
+        var im = new Image(); im.decoding = 'async'; im.src = src;
+        cache[src] = im.decode ? im.decode().catch(function () {}) : new Promise(function (r) { im.onload = im.onerror = r; });
+      }
+      return cache[src];
+    }
     function show(i, animate) {
       var x = pairs[i]; if (!x) return;
+      var my = ++token;
       function apply() {
         before.src = x.before; after.src = x.after;
         before.alt = x.alt_before || 'До'; after.alt = x.alt_after || 'Після';
@@ -396,9 +399,14 @@
         set(50);
         cmp.classList.remove('is-out'); info.classList.remove('is-out');
       }
-      if (animate && !reduce) { cmp.classList.add('ba__fade', 'is-out'); info.classList.add('ba__fade', 'is-out'); setTimeout(apply, 350); } else apply();
+      if (animate && !reduce) {
+        cmp.classList.add('ba__fade', 'is-out'); info.classList.add('ba__fade', 'is-out');
+        var ready = Promise.all([preload(x.before), preload(x.after), new Promise(function (r) { setTimeout(r, 220); })]);
+        Promise.race([ready, new Promise(function (r) { setTimeout(r, 1500); })]).then(function () { if (my === token) apply(); });
+      } else apply();
     }
     if (pairs.length) show(0, false);
+    if (pairs.length > 1) setTimeout(function () { pairs.forEach(function (x) { preload(x.before); preload(x.after); }); }, 1200);
     if (pairs.length > 1) {
       var list = $('ba-list'); list.hidden = false;
       pairs.forEach(function (x, i) {
