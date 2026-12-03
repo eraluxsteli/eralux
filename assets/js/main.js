@@ -238,12 +238,14 @@
     } else if (Object.keys(priceById).length) {
       list.querySelectorAll('.canv__price').forEach(function (el, i) { var id = ['matte', 'satin', 'gloss', 'fabric'][i]; if (priceById[id] != null) el.textContent = fmt(priceById[id]) + ' грн/м²'; });
     }
-    var srcs = items.length ? items.map(function (c) { return { src: c.image, alt: c.alt || '', name: nameById[c.id] || '' }; }) : [
+    var POS = { top: '50% 0%', center: '50% 50%', bottom: '50% 100%' };
+    var srcs = items.length ? items.map(function (c) { return { src: c.image, alt: c.alt || '', name: nameById[c.id] || '', pos: POS[c.focus] || '' }; }) : [
       { src: 'images/ceilings/matte.webp', alt: 'Матова натяжна стеля з вбудованою світловою лінією', name: 'Матове' },
       { src: 'images/ceilings/satin.webp', alt: 'Вітальня з сатиновою натяжною стелею і світловими лініями', name: 'Сатин' },
       { src: 'images/ceilings/gloss.webp', alt: 'Глянцева натяжна стеля з підсвіткою, у якій віддзеркалюється кімната', name: 'Глянець' },
       { src: 'images/ceilings/fabric.webp', alt: 'Фактура тканинної натяжної стелі зблизька', name: 'Тканинне' }
     ];
+    if (srcs[0] && srcs[0].pos) img.style.objectPosition = srcs[0].pos;
     // попереднє завантаження, щоб перемикання було без «білого кадру»
     srcs.forEach(function (x) { var im = new Image(); im.src = x.src; });
     var cur = 0;
@@ -251,7 +253,7 @@
       var b = e.target.closest('button[data-canvas]'); if (!b) return;
       var i = +b.dataset.canvas; if (i === cur || !srcs[i]) return; cur = i;
       list.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-      function apply() { img.src = srcs[i].src; img.alt = srcs[i].alt; tag.textContent = srcs[i].name; requestAnimationFrame(function () { pic.classList.remove('is-swap'); }); }
+      function apply() { img.src = srcs[i].src; img.alt = srcs[i].alt; img.style.objectPosition = srcs[i].pos || ''; tag.textContent = srcs[i].name; requestAnimationFrame(function () { pic.classList.remove('is-swap'); }); }
       if (reduce) { apply(); return; }
       pic.classList.add('is-swap'); setTimeout(apply, 300);
     });

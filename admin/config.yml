@@ -215,6 +215,7 @@ collections:
                 value_field: "canvases.*.id"
               - { label: "Опис", name: "text", widget: "text" }
               - { label: "Фото", name: "image", widget: "image", hint: "Від 1000 px, WebP або JPG до 300 КБ" }
+              - { label: "Яку частину фото показувати", name: "focus", widget: "select", required: false, default: "center", options: [{ label: "Верх (стеля)", value: "top" }, { label: "Центр", value: "center" }, { label: "Низ", value: "bottom" }], hint: "Якщо стеля обрізана – оберіть «Верх»" }
               - { label: "Опис фото (alt)", name: "alt", widget: "string" }
           - label: "Профілі (картки на сайті)"
             name: "profiles"
