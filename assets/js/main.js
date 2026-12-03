@@ -10,6 +10,17 @@
   /* ---------- Безпечні перевірки значень із адмінки ---------- */
   var RE_HREF = /^(#[a-z0-9-]+|[a-z0-9-]+\.html(#[a-z0-9-]+)?)$/;
   var RE_TEL = /^\+380\d{9}$/;
+  var RE_VID = /^(images\/(videos|uploads)\/[\w\-./]+\.(mp4|webm))$/i;
+  var vboxLast = null;
+  function openVbox(src, title, ig, opener) {
+    var box = $('vbox'), vv = $('vbox-v'), igA = $('vbox-ig'); if (!box || !vv) return;
+    vboxLast = opener || null;
+    vv.src = src; $('vbox-t').textContent = title || '';
+    igA.hidden = !ig; if (ig) igA.href = ig;
+    if (typeof box.showModal === 'function') box.showModal(); else box.setAttribute('open', '');
+    document.documentElement.classList.add('vbox-open');
+    var pl = vv.play(); if (pl && pl.catch) pl.catch(function () {});
+  }
   var RE_IMG = /^images\/[\w\-./ ]+\.(webp|jpe?g|png|avif)$/i;
   var RE_GMAPS = /^https:\/\/(maps\.app\.goo\.gl\/[A-Za-z0-9]+|(www\.)?google\.[a-z.]+\/maps\/[^\s"'<>]+|g\.page\/[^\s"'<>]+)$/;
 
@@ -92,6 +103,31 @@
     var img = $('about-photo');
     if (img && typeof d.photo === 'string' && RE_IMG.test(d.photo) && d.photo !== img.getAttribute('src')) img.src = d.photo;
     if (img && typeof d.photo_alt === 'string' && d.photo_alt.trim()) img.alt = d.photo_alt.trim();
+    // відео з цеху замість фото: без звуку по колу, клік – на весь екран зі звуком
+    if (img && RE_VID.test(d.video || '')) {
+      var li = img.closest('.fact--photo'), btn = document.createElement('button'), v = document.createElement('video');
+      btn.type = 'button'; btn.className = 'fact__vid';
+      btn.setAttribute('aria-label', 'Дивитися відео: ' + (d.video_title || d.photo_tag || 'наш цех'));
+      v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none'; v.setAttribute('aria-hidden', 'true');
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      if (RE_IMG.test(d.video_poster || '')) v.poster = d.video_poster;
+      var play = document.createElement('span'); play.className = 'fact__play'; play.setAttribute('aria-hidden', 'true');
+      play.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>';
+      btn.appendChild(v); btn.appendChild(play);
+      img.replaceWith(btn);
+      var full = RE_VID.test(d.video_full || '') ? d.video_full : d.video;
+      btn.addEventListener('click', function () { v.pause(); openVbox(full, d.video_title || '', '', btn); });
+      $('vbox') && $('vbox').addEventListener('close', function () { if (vis) { var pl = v.play(); if (pl && pl.catch) pl.catch(function () {}); } });
+      var saveData = navigator.connection && navigator.connection.saveData, vis = false;
+      if (!reduce && !saveData && 'IntersectionObserver' in window) {
+        new IntersectionObserver(function (es) {
+          es.forEach(function (e) {
+            vis = e.isIntersecting;
+            if (vis) { if (!v.src) v.src = d.video; var pl = v.play(); if (pl && pl.catch) pl.catch(function () {}); } else v.pause();
+          });
+        }, { threshold: 0.35 }).observe(btn);
+      }
+    }
   }
 
   function countUp(el) {
@@ -793,6 +829,44 @@
 
 
   /* ---------- 9. Процес ---------- */
+  // серія фото в «Як проходить монтаж»: плавна зміна, крапки, свайп
+  function mountSlides(fig, first, pics) {
+    if (!fig) return;
+    var imgs = [first], cur = 0, timer = null, vis = false, hold = false;
+    first.classList.add('mount__img');
+    pics.slice(1).forEach(function (x) {
+      var im = document.createElement('img'); im.className = 'mount__img is-off'; im.alt = x.alt || ''; im.loading = 'lazy'; im.width = 960; im.height = 720; im.dataset.src = x.src;
+      fig.insertBefore(im, first.nextSibling && imgs.length === 1 ? first.nextSibling : imgs[imgs.length - 1].nextSibling); imgs.push(im);
+    });
+    var dots = document.createElement('div'); dots.className = 'mount__dots';
+    pics.forEach(function (x, k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'mount__dot' + (k ? '' : ' is-on'); b.setAttribute('aria-label', 'Фото ' + (k + 1) + ' з ' + pics.length);
+      if (!k) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', function () { go(k); restart(); }); dots.appendChild(b);
+    });
+    fig.appendChild(dots);
+    function load(im) { if (im.dataset.src) { im.src = im.dataset.src; im.removeAttribute('data-src'); } }
+    function go(k) {
+      k = (k + imgs.length) % imgs.length; if (k === cur) return;
+      load(imgs[k]); load(imgs[(k + 1) % imgs.length]);
+      imgs.forEach(function (im, j) { im.classList.toggle('is-off', j !== k); });
+      dots.querySelectorAll('.mount__dot').forEach(function (b, j) { b.classList.toggle('is-on', j === k); if (j === k) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+      cur = k;
+    }
+    function restart() { clearInterval(timer); timer = null; if (!reduce && vis && !hold) timer = setInterval(function () { go(cur + 1); }, 4500); }
+    fig.addEventListener('mouseenter', function () { hold = true; restart(); });
+    fig.addEventListener('mouseleave', function () { hold = false; restart(); });
+    fig.addEventListener('focusin', function () { hold = true; restart(); });
+    fig.addEventListener('focusout', function () { hold = false; restart(); });
+    var x0 = null;
+    fig.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') x0 = e.clientX; });
+    fig.addEventListener('pointerup', function (e) { if (x0 === null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) { go(cur + (dx < 0 ? 1 : -1)); restart(); } });
+    fig.addEventListener('pointercancel', function () { x0 = null; });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { es.forEach(function (e) { vis = e.isIntersecting; if (vis) load(imgs[1]); restart(); }); }, { threshold: 0.4 }).observe(fig);
+    }
+  }
+
   function initProcess(d) {
     var wrap = $('steps'); if (!wrap) return;
     if (d) {
@@ -813,8 +887,12 @@
         if (frag.childNodes.length) { ml.textContent = ''; ml.appendChild(frag); }
       }
       var ph = $('mount-photo');
-      if (ph && RE_IMG.test(d.photo || '') && d.photo !== ph.getAttribute('src')) ph.src = d.photo;
-      if (ph && d.photo_alt) ph.alt = d.photo_alt;
+      var pics = Array.isArray(d.photos) ? d.photos.filter(function (x) { return x && RE_IMG.test(x.src || ''); }).slice(0, 8) : [];
+      if (ph && pics.length) { ph.src = pics[0].src; ph.alt = pics[0].alt || ''; if (pics.length > 1) mountSlides(ph.closest('.mount__pic'), ph, pics); }
+      else {
+        if (ph && RE_IMG.test(d.photo || '') && d.photo !== ph.getAttribute('src')) ph.src = d.photo;
+        if (ph && d.photo_alt) ph.alt = d.photo_alt;
+      }
     }
     var fill = $('steps-fill'), steps = wrap.querySelectorAll('.step'), mq = window.matchMedia('(min-width: 900px)');
     function upd() {
@@ -983,7 +1061,7 @@
 
 
   /* ---------- Відео ---------- */
-  var RE_VID = /^(images\/(videos|uploads)\/[\w\-./]+\.(mp4|webm))$/i, RE_IG = /^https:\/\/(www\.)?instagram\.com\/(reel|p)\//;
+  var RE_IG = /^https:\/\/(www\.)?instagram\.com\/(reel|p)\//;
   function initVideos(d) {
     var list = $('vids-list'), box = $('vbox'); if (!list || !box) return;
     if (d) {
@@ -1023,15 +1101,10 @@
       }, { threshold: 0.5 });
       list.querySelectorAll('.reel').forEach(function (li) { io.observe(li); });
     }
-    var vv = $('vbox-v'), ig = $('vbox-ig'), last = null;
+    var vv = $('vbox-v');
     list.addEventListener('click', function (e) {
       var b = e.target.closest('.reel__btn'); if (!b) return;
-      last = b;
-      vv.src = b.dataset.video; $('vbox-t').textContent = b.dataset.title || '';
-      ig.hidden = !b.dataset.ig; if (b.dataset.ig) ig.href = b.dataset.ig;
-      if (typeof box.showModal === 'function') box.showModal(); else box.setAttribute('open', '');
-      document.documentElement.classList.add('vbox-open');
-      var p = vv.play(); if (p && p.catch) p.catch(function () {});
+      openVbox(b.dataset.video, b.dataset.title, b.dataset.ig, b);
     });
     function close() { if (box.open && box.close) box.close(); else box.removeAttribute('open'); }
     $('vbox-x').addEventListener('click', close);
@@ -1039,7 +1112,7 @@
     box.addEventListener('close', function () {
       vv.pause(); vv.removeAttribute('src'); vv.load();
       document.documentElement.classList.remove('vbox-open');
-      if (last) last.focus();
+      if (vboxLast) vboxLast.focus();
     });
   }
 

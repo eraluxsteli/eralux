@@ -17,5 +17,9 @@
   "own_link": "Працюєте зі стелями? Дилерам",
   "photo": "images/about/team.webp",
   "photo_alt": "Бригада Eralux у квартирі клієнта після монтажу дворівневої стелі",
-  "photo_tag": "Наша бригада"
+  "photo_tag": "Наш цех",
+  "video": "images/videos/workshop-loop.mp4",
+  "video_full": "images/videos/workshop.mp4",
+  "video_poster": "images/videos/workshop.webp",
+  "video_title": "Наш цех: як виготовляємо полотно"
 }

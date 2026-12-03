@@ -92,9 +92,13 @@ collections:
           - { label: "Темна комірка – заголовок", name: "own_title", widget: "string" }
           - { label: "Темна комірка – текст", name: "own_text", widget: "text" }
           - { label: "Темна комірка – посилання", name: "own_link", widget: "string" }
-          - { label: "Фото", name: "photo", widget: "image", hint: "Від 900 px, WebP або JPG до 300 КБ" }
+          - { label: "Фото (якщо немає відео)", name: "photo", widget: "image", hint: "Від 900 px, WebP або JPG до 300 КБ" }
           - { label: "Опис фото (alt)", name: "photo_alt", widget: "string" }
-          - { label: "Мітка на фото", name: "photo_tag", widget: "string" }
+          - { label: "Мітка на фото / відео", name: "photo_tag", widget: "string" }
+          - { label: "Відео в плитці (без звуку, по колу)", name: "video", widget: "file", required: false, media_folder: "/images/videos", public_folder: "images/videos", pattern: ["^(images/(videos|uploads)/.+\\.(mp4|webm))?$", "Лише MP4 або WebM"], hint: "MP4 до 3 МБ. Порожньо – показується фото" }
+          - { label: "Відео на весь екран (зі звуком)", name: "video_full", widget: "file", required: false, media_folder: "/images/videos", public_folder: "images/videos", hint: "Можна те саме відео. Порожньо – відкривається відео з плитки" }
+          - { label: "Обкладинка відео", name: "video_poster", widget: "image", required: false, media_folder: "/images/videos", public_folder: "images/videos" }
+          - { label: "Назва відео (для екранних читачів)", name: "video_title", widget: "string", required: false }
 
       - name: "light"
         label: "4. Світло (день / вечір)"
@@ -333,8 +337,14 @@ collections:
           - { label: "Примітка 2", name: "note_2", widget: "string" }
           - { label: "Гарантія – початок", name: "guarantee", widget: "string" }
           - { label: "Гарантія – виділене", name: "guarantee_b", widget: "string" }
-          - { label: "Фото", name: "photo", widget: "image", hint: "4:3, від 1000 px" }
-          - { label: "Опис фото (alt)", name: "photo_alt", widget: "string" }
+          - label: "Фото «Наша бригада» (серія змінюється сама)"
+            name: "photos"
+            widget: "list"
+            max: 8
+            summary: "{{fields.alt}}"
+            fields:
+              - { label: "Фото", name: "src", widget: "image", hint: "4:3, від 1000 px" }
+              - { label: "Опис фото (alt)", name: "alt", widget: "string" }
           - { label: "Мітка на фото", name: "photo_tag", widget: "string" }
 
       - name: "reviews"
